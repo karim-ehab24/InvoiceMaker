@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InvoiceMaker.Api/InvoiceMaker.Api.csproj" />
+    <Project Path="src/InvoiceMaker.Application/InvoiceMaker.Application.csproj" />
+    <Project Path="src/InvoiceMaker.Domain/InvoiceMaker.Domain.csproj" />
+    <Project Path="src/InvoiceMaker.Infrastructure/InvoiceMaker.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InvoiceMaker.Tests/InvoiceMaker.Tests.csproj" />
+  </Folder>
+  <Project Path="InvoiceMaker/InvoiceMaker.csproj" />
+</Solution>

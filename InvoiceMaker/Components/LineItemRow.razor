@@ -1,0 +1,44 @@
+<tr>
+    <td>
+        <input class="form-control @Css(nameof(Line.Description))" aria-label="Description"
+               maxlength="500" @bind="Line.Description"
+               @bind:after="() => Changed(nameof(Line.Description))" />
+        <ValidationMessage For="() => Line.Description" />
+    </td>
+    <td>
+        <input class="form-control amount @Css(nameof(Line.Quantity))" aria-label="Quantity"
+               type="number" min="0" step="any"
+               @bind="Line.Quantity" @bind:event="oninput"
+               @bind:after="() => Changed(nameof(Line.Quantity))" />
+        <ValidationMessage For="() => Line.Quantity" />
+    </td>
+    <td>
+        <input class="form-control amount @Css(nameof(Line.UnitPrice))" aria-label="Price"
+               type="number" min="0" step="0.01"
+               @bind="Line.UnitPrice" @bind:event="oninput"
+               @bind:after="() => Changed(nameof(Line.UnitPrice))" />
+        <ValidationMessage For="() => Line.UnitPrice" />
+    </td>
+    <td class="amount align-middle">@Amount.ToString("N2")</td>
+    <td class="text-end">
+        <button type="button" class="btn btn-link text-danger" @onclick="OnRemove">Remove</button>
+    </td>
+</tr>
+
+@code {
+    [CascadingParameter] private EditContext EditContext { get; set; } = default!;
+
+    [Parameter, EditorRequired] public InvoiceLineForm Line { get; set; } = default!;
+    [Parameter, EditorRequired] public decimal Amount { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    private string Css(string property) =>
+        EditContext.IsValid(new FieldIdentifier(Line, property)) ? "" : "invalid";
+
+    private Task Changed(string property)
+    {
+        EditContext.NotifyFieldChanged(new FieldIdentifier(Line, property));
+        return OnChanged.InvokeAsync();
+    }
+}

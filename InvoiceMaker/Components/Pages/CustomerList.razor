@@ -1,0 +1,186 @@
+@page "/customers"
+@inject InvoiceApiClient Api
+@inject ILogger<CustomerList> Logger
+
+<PageTitle>Customers</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Customers</h1>
+    @if (_customers is not null && _form is null)
+    {
+        <button class="btn btn-primary" @onclick="StartAdding">Add customer</button>
+    }
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+@if (_form is not null)
+{
+    <EditForm Model="_form" OnValidSubmit="SaveAsync" class="panel mb-4" novalidate>
+        <DataAnnotationsValidator />
+
+        <h2 class="fs-5 mb-3">@(_editingId is null ? "New customer" : "Edit customer")</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="name">Name</label>
+                <InputText id="name" class="form-control" maxlength="200" @bind-Value="_form.Name" />
+                <ValidationMessage For="() => _form.Name" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="address">Address (optional)</label>
+                <InputText id="address" class="form-control" maxlength="500" @bind-Value="_form.Address" />
+                <ValidationMessage For="() => _form.Address" />
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary" disabled="@_busy">Save customer</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="CloseForm">Cancel</button>
+        </div>
+    </EditForm>
+}
+
+@if (_customers is { Count: 0 } && _form is null)
+{
+    <div class="panel">
+        <p class="fw-semibold mb-1">Add your first customer</p>
+        <p class="mb-0">You can then choose them when you create an invoice.</p>
+    </div>
+}
+else if (_customers is { Count: > 0 })
+{
+    <div class="panel table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Address</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var customer in _customers)
+                {
+                    <tr @key="customer.Id">
+                        <td class="text-break">@customer.Name</td>
+                        <td class="text-break">@customer.Address</td>
+                        <td class="text-end">
+                            @if (_deletingId == customer.Id)
+                            {
+                                <span class="me-2">Delete this customer?</span>
+                                <button class="btn btn-sm btn-danger" disabled="@_busy"
+                                        @onclick="() => DeleteAsync(customer.Id)">
+                                    Delete customer
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        @onclick="() => _deletingId = null">
+                                    Keep
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-outline-secondary"
+                                        aria-label="@($"Edit {customer.Name}")"
+                                        @onclick="() => StartEditing(customer)">
+                                    Edit
+                                </button>
+                                <button class="btn btn-sm btn-link text-danger"
+                                        aria-label="@($"Delete {customer.Name}")"
+                                        @onclick="() => StartDeleting(customer.Id)">
+                                    Delete
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<CustomerDto>? _customers;
+    private CustomerForm? _form;
+    private Guid? _editingId;
+    private Guid? _deletingId;
+    private string? _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => RunAsync(LoadAsync);
+
+    private void StartAdding() => OpenForm(new CustomerForm(), editingId: null);
+
+    private void StartEditing(CustomerDto customer) =>
+        OpenForm(CustomerForm.From(customer), customer.Id);
+
+    private void StartDeleting(Guid id)
+    {
+        CloseForm();
+        _deletingId = id;
+    }
+
+    private void OpenForm(CustomerForm form, Guid? editingId)
+    {
+        _form = form;
+        _editingId = editingId;
+        _deletingId = null;
+        _error = null;
+    }
+
+    private void CloseForm()
+    {
+        _form = null;
+        _editingId = null;
+        _error = null;
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        var request = _form!.ToRequest();
+
+        if (_editingId is { } id)
+        {
+            await Api.UpdateCustomerAsync(id, request);
+        }
+        else
+        {
+            await Api.CreateCustomerAsync(request);
+        }
+
+        CloseForm();
+        await LoadAsync();
+    });
+
+    private Task DeleteAsync(Guid id) => RunAsync(async () =>
+    {
+        _deletingId = null;
+        await Api.DeleteCustomerAsync(id);
+        await LoadAsync();
+    });
+
+    private async Task LoadAsync() => _customers = await Api.GetCustomersAsync();
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogError(exception, "A customer request failed");
+            _error = ApiResponse.Describe(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

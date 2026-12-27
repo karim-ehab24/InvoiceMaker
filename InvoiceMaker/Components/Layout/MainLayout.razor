@@ -1,0 +1,61 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject UserSession Session
+
+@if (Session.Current is { } user)
+{
+    <header class="bg-white border-bottom d-print-none">
+        <div class="page container py-3 d-flex flex-wrap align-items-center column-gap-4 row-gap-2">
+            <a class="fw-semibold text-decoration-none me-auto" href="invoices">Invoice Maker</a>
+            <NavLink class="main-link" href="invoices">Invoices</NavLink>
+            <NavLink class="main-link" href="customers">Customers</NavLink>
+            <span class="text-secondary text-break">@(user.IsGuest ? "Guest" : user.Email)</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SignOutAsync">
+                @(user.IsGuest ? "Leave" : "Sign out")
+            </button>
+        </div>
+    </header>
+
+    @if (user.IsGuest)
+    {
+        <div class="guest-notice d-print-none">
+            <div class="page container py-2">
+                Your invoices disappear when you close this tab.
+                <a href="account">Create an account to keep them</a>
+            </div>
+        </div>
+    }
+
+    <main class="page container py-4">
+        @Body
+    </main>
+}
+else if (Session.IsLoaded)
+{
+    <main class="page container py-5">
+        <LoginScreen />
+    </main>
+}
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. <a href="." class="reload">Reload the page</a>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        if (!Session.IsLoaded) await Session.LoadAsync();
+    }
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+        Navigation.NavigateTo("invoices");
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+}

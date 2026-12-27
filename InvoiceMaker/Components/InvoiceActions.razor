@@ -1,0 +1,80 @@
+@inject InvoiceApiClient Api
+@inject NavigationManager Navigation
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+@if (_confirmingDelete)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span>Delete this draft? You can't undo this.</span>
+        <button class="btn btn-danger" disabled="@_busy" @onclick="DeleteAsync">Delete draft</button>
+        <button class="btn btn-outline-secondary" @onclick="() => _confirmingDelete = false">Keep it</button>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-2">
+        @if (Status == InvoiceStatus.Draft)
+        {
+            <button class="btn btn-primary" disabled="@_busy" @onclick="MarkSentAsync">Mark as sent</button>
+            <a class="btn btn-outline-secondary" href="invoices/@Id/edit">Edit</a>
+        }
+        else if (Status == InvoiceStatus.Sent)
+        {
+            <button class="btn btn-primary" disabled="@_busy" @onclick="MarkPaidAsync">Mark as paid</button>
+        }
+        <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
+        @if (Status == InvoiceStatus.Draft)
+        {
+            <button class="btn btn-link text-danger" @onclick="() => _confirmingDelete = true">Delete</button>
+        }
+    </div>
+}
+
+@code {
+    private string? _error;
+    private bool _busy;
+    private bool _confirmingDelete;
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter, EditorRequired] public InvoiceStatus Status { get; set; }
+    [Parameter] public EventCallback OnStatusChanged { get; set; }
+
+    private Task MarkSentAsync() =>
+        RunAsync(() => Api.MarkSentAsync(Id), OnStatusChanged.InvokeAsync);
+
+    private Task MarkPaidAsync() =>
+        RunAsync(() => Api.MarkPaidAsync(Id), OnStatusChanged.InvokeAsync);
+
+    private Task DeleteAsync() =>
+        RunAsync(() => Api.DeleteAsync(Id), () =>
+        {
+            Navigation.NavigateTo("invoices");
+            return Task.CompletedTask;
+        });
+
+    private async Task RunAsync(Func<Task> action, Func<Task> onSuccess)
+    {
+        if (_busy) return;
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            await action();
+            await onSuccess();
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = ApiResponse.Describe(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

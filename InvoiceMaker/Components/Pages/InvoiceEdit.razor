@@ -1,0 +1,201 @@
+@page "/invoices/new"
+@page "/invoices/{Id:guid}/edit"
+@inject InvoiceApiClient Api
+@inject ILogger<InvoiceEdit> Logger
+@inject NavigationManager Navigation
+@inject TimeProvider TimeProvider
+
+<PageTitle>@_title</PageTitle>
+
+<h1 class="mb-4">@_title</h1>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+
+@if (_locked)
+{
+    <p>This invoice has been sent, so it can't be edited. <a href="invoices/@Id">View invoice</a></p>
+}
+else if (_form is not null && _customers.Count == 0)
+{
+    <div class="panel">
+        <p class="fw-semibold mb-1">Add a customer first</p>
+        <p class="mb-3">Every invoice needs a customer to bill.</p>
+        <a class="btn btn-primary" href="customers">Go to customers</a>
+    </div>
+}
+else if (_form is not null)
+{
+    var preview = _form.ToPreview();
+
+    <EditForm Model="_form" OnValidSubmit="SaveAsync" class="panel" novalidate
+              Context="editContext">
+        <DataAnnotationsValidator />
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="form-label" for="customer">Customer</label>
+                <InputSelect id="customer" class="form-select" @bind-Value="_form.CustomerId">
+                    <option value="">Choose a customer</option>
+                    @foreach (var customer in _customers)
+                    {
+                        <option value="@customer.Id">@customer.Name</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => _form.CustomerId" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="vat">VAT (%)</label>
+                <InputNumber id="vat" class="form-control" min="0" max="100" step="0.01"
+                             @bind-Value="_form.VatPercent" />
+                <ValidationMessage For="() => _form.VatPercent" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="issued">Issue date</label>
+                <InputDate id="issued" class="form-control" @bind-Value="_form.IssueDate" />
+                <ValidationMessage For="() => _form.IssueDate" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="due">Due date (optional)</label>
+                <InputDate id="due" class="form-control" @bind-Value="_form.DueDate" />
+                <ValidationMessage For="() => _form.DueDate" />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table line-items">
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th class="amount">Quantity</th>
+                        <th class="amount">Price</th>
+                        <th class="amount">Amount</th>
+                        <th><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < _form.Lines.Count; i++)
+                    {
+                        var line = _form.Lines[i];
+                        <LineItemRow @key="line" Line="line" Amount="preview.Lines[i].Amount"
+                                     OnChanged="StateHasChanged"
+                                     OnRemove="() => RemoveLine(line, editContext)" />
+                    }
+                </tbody>
+            </table>
+        </div>
+        <ValidationMessage For="() => _form.Lines" />
+
+        <button type="button" class="btn btn-outline-secondary mb-4"
+                @onclick="() => AddLine(editContext)">
+            Add line
+        </button>
+
+        <TotalsPanel Subtotal="preview.Subtotal" VatRate="preview.VatRate"
+                     Vat="preview.Vat" Total="preview.Total" />
+
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary" disabled="@_saving">Save draft</button>
+            <a class="btn btn-outline-secondary" href="@(Id is null ? "invoices" : $"invoices/{Id}")">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private IReadOnlyList<CustomerDto> _customers = [];
+    private InvoiceForm? _form;
+    private string _title = "New invoice";
+    private string? _error;
+    private bool _locked;
+    private bool _saving;
+
+    [Parameter] public Guid? Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _customers = await Api.GetCustomersAsync();
+            _form = Id is null ? NewForm() : await LoadFormAsync(Id.Value);
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogError(exception, "Loading the invoice editor failed");
+            _error = ApiResponse.Describe(exception);
+        }
+    }
+
+    private InvoiceForm NewForm()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+        return new InvoiceForm
+        {
+            IssueDate = today,
+            DueDate = today.AddDays(14),
+            Lines = [new InvoiceLineForm()]
+        };
+    }
+
+    private async Task<InvoiceForm?> LoadFormAsync(Guid id)
+    {
+        var invoice = await Api.GetInvoiceAsync(id);
+        if (invoice is null)
+        {
+            _title = "Invoice not found";
+            _error = "That invoice doesn't exist. It may have been deleted.";
+            return null;
+        }
+
+        _title = $"Edit {invoice.Number}";
+        _locked = invoice.Status != InvoiceStatus.Draft;
+        return _locked ? null : InvoiceForm.From(invoice);
+    }
+
+    private void AddLine(EditContext editContext)
+    {
+        _form!.Lines.Add(new InvoiceLineForm());
+        editContext.NotifyFieldChanged(editContext.Field(nameof(InvoiceForm.Lines)));
+    }
+
+    private void RemoveLine(InvoiceLineForm line, EditContext editContext)
+    {
+        _form!.Lines.Remove(line);
+        editContext.NotifyFieldChanged(editContext.Field(nameof(InvoiceForm.Lines)));
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+
+        _saving = true;
+        _error = null;
+
+        try
+        {
+            var request = _form!.ToRequest();
+            var id = Id;
+
+            if (id is null)
+            {
+                id = await Api.CreateAsync(request);
+            }
+            else
+            {
+                await Api.UpdateAsync(id.Value, request);
+            }
+
+            Navigation.NavigateTo($"invoices/{id}");
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogError(exception, "Saving the invoice failed");
+            _error = ApiResponse.Describe(exception);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

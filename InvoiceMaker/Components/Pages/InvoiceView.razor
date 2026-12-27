@@ -1,0 +1,104 @@
+@page "/invoices/{Id:guid}"
+@inject InvoiceApiClient Api
+@inject IConfiguration Configuration
+@inject ILogger<InvoiceView> Logger
+@inject NavigationManager Navigation
+
+<PageTitle>@(_invoice?.Number ?? "Invoice")</PageTitle>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+else if (_invoice is not null)
+{
+    <div class="d-print-none mb-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <h1>@_invoice.Number</h1>
+            <StatusBadge Status="_invoice.Status" IsOverdue="_invoice.IsOverdue" />
+        </div>
+        <InvoiceActions Id="_invoice.Id" Status="_invoice.Status" OnStatusChanged="LoadAsync" />
+    </div>
+
+    <article class="panel paper">
+        <div class="d-flex justify-content-between mb-5">
+            <div>
+                <p class="fs-3 mb-0">Invoice</p>
+                <p class="mb-0">@_invoice.Number</p>
+            </div>
+            <div class="text-end">
+                <p class="fw-semibold mb-0">@Configuration["Company:Name"]</p>
+                <p class="mb-0">@Configuration["Company:Address"]</p>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between mb-4">
+            <div>
+                <p class="text-secondary mb-0">Billed to</p>
+                <p class="fw-semibold mb-0">@_invoice.CustomerName</p>
+                <p class="mb-0">@_invoice.CustomerAddress</p>
+            </div>
+            <div class="text-end">
+                <p class="mb-0">Issued @Format(_invoice.IssueDate)</p>
+                @if (_invoice.DueDate is { } dueDate)
+                {
+                    <p class="mb-0">Due @Format(dueDate)</p>
+                }
+                @if (_invoice.PaidDate is { } paidDate)
+                {
+                    <p class="mb-0">Paid @Format(paidDate)</p>
+                }
+            </div>
+        </div>
+
+        <table class="table mb-4">
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th class="amount">Quantity</th>
+                    <th class="amount">Price</th>
+                    <th class="amount">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in _invoice.Lines)
+                {
+                    <tr>
+                        <td class="text-break">@line.Description</td>
+                        <td class="amount">@line.Quantity.ToString("0.###")</td>
+                        <td class="amount">@line.UnitPrice.ToString("N2")</td>
+                        <td class="amount">@line.Amount.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <TotalsPanel Subtotal="_invoice.Subtotal" VatRate="_invoice.VatRate"
+                     Vat="_invoice.Vat" Total="_invoice.Total" />
+    </article>
+}
+
+@code {
+    private InvoiceDto? _invoice;
+    private string? _error;
+
+    [Parameter] public Guid Id { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _invoice = await Api.GetInvoiceAsync(Id);
+            if (_invoice is null) Navigation.NotFound();
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogError(exception, "Loading invoice {InvoiceId} failed", Id);
+            _error = ApiResponse.Describe(exception);
+        }
+    }
+
+    private static string Format(DateOnly date) => date.ToString("dd MMM yyyy");
+}

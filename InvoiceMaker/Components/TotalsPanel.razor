@@ -1,0 +1,21 @@
+<dl class="totals mb-0">
+    <div class="d-flex justify-content-between">
+        <dt class="fw-normal">Subtotal</dt>
+        <dd class="amount">@Subtotal.ToString("N2")</dd>
+    </div>
+    <div class="d-flex justify-content-between">
+        <dt class="fw-normal">VAT @((VatRate * 100).ToString("0.##"))%</dt>
+        <dd class="amount">@Vat.ToString("N2")</dd>
+    </div>
+    <div class="d-flex justify-content-between border-top pt-2 fw-semibold">
+        <dt>Total</dt>
+        <dd class="amount mb-0">EGP @Total.ToString("N2")</dd>
+    </div>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public decimal Subtotal { get; set; }
+    [Parameter, EditorRequired] public decimal VatRate { get; set; }
+    [Parameter, EditorRequired] public decimal Vat { get; set; }
+    [Parameter, EditorRequired] public decimal Total { get; set; }
+}

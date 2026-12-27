@@ -1,0 +1,121 @@
+@page "/"
+@page "/invoices"
+@inject InvoiceApiClient Api
+@inject ILogger<InvoiceList> Logger
+
+<PageTitle>Invoices</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Invoices</h1>
+    <a class="btn btn-primary" href="invoices/new">New invoice</a>
+</div>
+
+@if (_error is not null)
+{
+    <div class="alert alert-danger" role="alert">@_error</div>
+}
+else if (_invoices is null)
+{
+    <p>Loading…</p>
+}
+else if (_invoices.Count == 0)
+{
+    <div class="panel">
+        <p class="fw-semibold mb-1">Create your first invoice</p>
+        <p class="mb-0">Add a customer's items and the totals are worked out for you.</p>
+    </div>
+}
+else
+{
+    <div class="panel mb-4">
+        <dl class="row mb-0">
+            <div class="col-sm-4">
+                <dt class="fw-normal text-secondary">Outstanding</dt>
+                <dd class="fs-5 mb-0">EGP @Sum(i => i.Status == InvoiceStatus.Sent)</dd>
+            </div>
+            <div class="col-sm-4">
+                <dt class="fw-normal text-secondary">Overdue</dt>
+                <dd class="fs-5 mb-0">EGP @Sum(i => i.IsOverdue)</dd>
+            </div>
+            <div class="col-sm-4">
+                <dt class="fw-normal text-secondary">Paid</dt>
+                <dd class="fs-5 mb-0">EGP @Sum(i => i.Status == InvoiceStatus.Paid)</dd>
+            </div>
+        </dl>
+    </div>
+
+    <nav class="nav nav-pills mb-3" aria-label="Filter by status">
+        <a class="nav-link @(Filter is null ? "active" : "")" href="invoices">All</a>
+        @foreach (var status in Enum.GetValues<InvoiceStatus>())
+        {
+            <a class="nav-link @(Filter == status ? "active" : "")" href="invoices?status=@status">@status</a>
+        }
+    </nav>
+
+    <div class="panel table-responsive">
+        @if (Filtered.Count == 0)
+        {
+            <p class="mb-0">No invoices have this status.</p>
+        }
+        else
+        {
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Number</th>
+                        <th>Customer</th>
+                        <th>Due</th>
+                        <th>Status</th>
+                        <th class="amount">Total (EGP)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var invoice in Filtered)
+                    {
+                        <tr>
+                            <td><a href="invoices/@invoice.Id">@invoice.Number</a></td>
+                            <td>@invoice.CustomerName</td>
+                            <td>@(invoice.DueDate?.ToString("dd MMM yyyy") ?? "Not set")</td>
+                            <td>
+                                <StatusBadge Status="invoice.Status" IsOverdue="invoice.IsOverdue" />
+                            </td>
+                            <td class="amount">@invoice.Total.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<InvoiceSummaryDto>? _invoices;
+    private string? _error;
+
+    [SupplyParameterFromQuery(Name = "status")]
+    private string? StatusQuery { get; set; }
+
+    private InvoiceStatus? Filter =>
+        Enum.TryParse<InvoiceStatus>(StatusQuery, ignoreCase: true, out var status)
+            ? status
+            : null;
+
+    private List<InvoiceSummaryDto> Filtered =>
+        [.. _invoices!.Where(i => Filter is null || i.Status == Filter)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _invoices = await Api.GetInvoicesAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogError(exception, "Loading invoices failed");
+            _error = ApiResponse.Describe(exception);
+        }
+    }
+
+    private string Sum(Func<InvoiceSummaryDto, bool> predicate) =>
+        _invoices!.Where(predicate).Sum(i => i.Total).ToString("N2");
+}

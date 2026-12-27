@@ -1,0 +1,58 @@
+@inject AuthApiClient Auth
+@inject ILogger<LoginScreen> Logger
+@inject UserSession Session
+
+<PageTitle>Sign in</PageTitle>
+
+<div class="login">
+    <p class="fw-semibold text-center mb-4">Invoice Maker</p>
+
+    @if (Session.Notice is not null)
+    {
+        <div class="alert alert-warning" role="status">@Session.Notice</div>
+    }
+
+    <div class="panel mb-3">
+        <AccountPanel />
+    </div>
+
+    <div class="panel">
+        <h2 class="fs-6 fw-semibold">Try it without an account</h2>
+        <p>Your invoices disappear when you close the tab, unless you create an account first.</p>
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger" role="alert">@_error</div>
+        }
+        <button type="button" class="btn btn-outline-secondary w-100" disabled="@_busy"
+                @onclick="ContinueAsGuestAsync">
+            Continue as guest
+        </button>
+    </div>
+</div>
+
+@code {
+    private string? _error;
+    private bool _busy;
+
+    private async Task ContinueAsGuestAsync()
+    {
+        if (_busy) return;
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            await Auth.ContinueAsGuestAsync();
+        }
+        catch (HttpRequestException exception)
+        {
+            Logger.LogWarning(exception, "Starting a guest session failed");
+            _error = ApiResponse.Describe(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

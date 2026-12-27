@@ -1,0 +1,16 @@
+<span class="badge @CssClass">@Text</span>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceStatus Status { get; set; }
+    [Parameter] public bool IsOverdue { get; set; }
+
+    private string Text => IsOverdue ? "Overdue" : Status.ToString();
+
+    private string CssClass => (Status, IsOverdue) switch
+    {
+        (_, true) => "text-bg-danger",
+        (InvoiceStatus.Sent, _) => "text-bg-primary",
+        (InvoiceStatus.Paid, _) => "text-bg-success",
+        _ => "text-bg-secondary"
+    };
+}
