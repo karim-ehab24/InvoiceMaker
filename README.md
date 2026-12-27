@@ -4,6 +4,16 @@ Create, print and track invoices. Registered users keep their invoices; guests l
 
 Built with .NET 10, Blazor, minimal APIs, EF Core and PostgreSQL.
 
+## Screenshots
+
+![Invoice list with totals and statuses](docs/invoices.png)
+
+![A finished invoice, ready to print](docs/invoice.png)
+
+![Editing a draft invoice](docs/edit.png)
+
+![Sign in, or continue as a guest](docs/login.png)
+
 ## Run it
 
 1. Create `src/InvoiceMaker.Api/appsettings.Development.json`:
