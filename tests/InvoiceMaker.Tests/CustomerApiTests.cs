@@ -80,7 +80,7 @@ public sealed class CustomerApiTests(ApiFactory factory) : IAsyncLifetime
     {
         var customer = await CreateCustomerAsync("Has an invoice", null);
         var created = await _client.PostAsJsonAsync("/api/invoices", new SaveInvoiceRequest(
-            customer.Id, new DateOnly(2026, 12, 20), null, 0.14m, [new("Logo", 1, 100)]));
+            "Nile Design Studio", null, customer.Id, new DateOnly(2026, 12, 20), null, 0.14m, [new("Logo", 1, 100)]));
         created.EnsureSuccessStatusCode();
 
         var response = await _client.DeleteAsync($"{Url}/{customer.Id}");

@@ -1,6 +1,5 @@
 @page "/invoices/{Id:guid}"
 @inject InvoiceApiClient Api
-@inject IConfiguration Configuration
 @inject ILogger<InvoiceView> Logger
 @inject NavigationManager Navigation
 
@@ -27,8 +26,8 @@ else if (_invoice is not null)
                 <p class="mb-0">@_invoice.Number</p>
             </div>
             <div class="text-end">
-                <p class="fw-semibold mb-0">@Configuration["Company:Name"]</p>
-                <p class="mb-0">@Configuration["Company:Address"]</p>
+                <p class="fw-semibold mb-0">@_invoice.CompanyName</p>
+                <p class="mb-0">@_invoice.CompanyAddress</p>
             </div>
         </div>
 

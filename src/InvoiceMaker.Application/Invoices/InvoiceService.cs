@@ -54,6 +54,8 @@ public sealed class InvoiceService(
         {
             OwnerId = currentUser.Id,
             Number = await NextNumberAsync(cancellationToken),
+            CompanyName = request.CompanyName,
+            CompanyAddress = request.CompanyAddress,
             CustomerId = request.CustomerId,
             IssueDate = request.IssueDate,
             DueDate = request.DueDate,
@@ -79,6 +81,8 @@ public sealed class InvoiceService(
             return InvoiceResult.CustomerNotFound;
         }
 
+        invoice.CompanyName = request.CompanyName;
+        invoice.CompanyAddress = request.CompanyAddress;
         invoice.CustomerId = request.CustomerId;
         invoice.IssueDate = request.IssueDate;
         invoice.DueDate = request.DueDate;

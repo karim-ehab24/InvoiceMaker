@@ -17,6 +17,8 @@ public sealed class InvoiceApiTests(ApiFactory factory) : IAsyncLifetime
         new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     private SaveInvoiceRequest _validRequest = new(
+        CompanyName: "Nile Design Studio",
+        CompanyAddress: "Cairo, Egypt",
         CustomerId: Guid.Empty,
         IssueDate: new DateOnly(2026, 12, 20),
         DueDate: new DateOnly(2026, 12, 30),
@@ -49,6 +51,34 @@ public sealed class InvoiceApiTests(ApiFactory factory) : IAsyncLifetime
         Assert.Equal(InvoiceStatus.Draft, invoice.Status);
         Assert.Equal(4560m, invoice.Total);
         Assert.Equal("INV-0001", invoice.Number);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task Create_WithoutCompanyName_ReturnsBadRequest(string? companyName)
+    {
+        var response = await _client.PostAsJsonAsync(
+            Url, _validRequest with { CompanyName = companyName! });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_ChangesCompanyOnThatInvoiceOnly()
+    {
+        var first = await CreateInvoiceAsync();
+        var second = await CreateInvoiceAsync();
+
+        await _client.PutAsJsonAsync($"{Url}/{second.Id}",
+            _validRequest with { CompanyName = "Delta Studio", CompanyAddress = null });
+        first = await _client.GetFromJsonAsync<InvoiceDto>($"{Url}/{first.Id}", Json);
+        second = await _client.GetFromJsonAsync<InvoiceDto>($"{Url}/{second.Id}", Json);
+
+        Assert.Equal("Nile Design Studio", first!.CompanyName);
+        Assert.Equal("Cairo, Egypt", first.CompanyAddress);
+        Assert.Equal("Delta Studio", second!.CompanyName);
+        Assert.Null(second.CompanyAddress);
     }
 
     [Fact]

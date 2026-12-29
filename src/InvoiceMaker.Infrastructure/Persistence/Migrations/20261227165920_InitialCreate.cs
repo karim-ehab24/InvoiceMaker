@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -6,28 +6,12 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 namespace InvoiceMaker.Infrastructure.Persistence.Migrations
 {
-    public partial class AddAccounts : Migration
+    /// <inheritdoc />
+    public partial class InitialCreate : Migration
     {
+        /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Invoices_Number",
-                table: "Invoices");
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "OwnerId",
-                table: "Invoices",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "OwnerId",
-                table: "Customers",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
-
             migrationBuilder.CreateTable(
                 name: "AspNetUsers",
                 columns: table => new
@@ -116,16 +100,80 @@ namespace InvoiceMaker.Infrastructure.Persistence.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Invoices_OwnerId_Number",
-                table: "Invoices",
-                columns: new[] { "OwnerId", "Number" },
-                unique: true);
+            migrationBuilder.CreateTable(
+                name: "Customers",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OwnerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Address = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Customers", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Customers_AspNetUsers_OwnerId",
+                        column: x => x.OwnerId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Customers_OwnerId",
-                table: "Customers",
-                column: "OwnerId");
+            migrationBuilder.CreateTable(
+                name: "Invoices",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OwnerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Number = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    CompanyName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    CompanyAddress = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    IssueDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    DueDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    VatRate = table.Column<decimal>(type: "numeric(5,4)", precision: 5, scale: 4, nullable: false),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    PaidDate = table.Column<DateOnly>(type: "date", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Invoices", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Invoices_AspNetUsers_OwnerId",
+                        column: x => x.OwnerId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_Invoices_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "InvoiceLines",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    InvoiceId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(18,3)", precision: 18, scale: 3, nullable: false),
+                    UnitPrice = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    Position = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_InvoiceLines", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_InvoiceLines_Invoices_InvoiceId",
+                        column: x => x.InvoiceId,
+                        principalTable: "Invoices",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
 
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetUserClaims_UserId",
@@ -148,52 +196,31 @@ namespace InvoiceMaker.Infrastructure.Persistence.Migrations
                 column: "NormalizedUserName",
                 unique: true);
 
-            migrationBuilder.Sql("""
-                DELETE FROM "Customers" c
-                WHERE (c."Id", c."Name") IN (
-                    ('019b3a00-0000-7000-8000-000000000001'::uuid, 'Nile Cafe'),
-                    ('019b3a00-0000-7000-8000-000000000002'::uuid, 'Delta Print'))
-                AND NOT EXISTS (SELECT 1 FROM "Invoices" i WHERE i."CustomerId" = c."Id");
-
-                INSERT INTO "AspNetUsers" (
-                    "Id", "IsGuest", "CreatedAt", "UserName", "NormalizedUserName",
-                    "EmailConfirmed", "PhoneNumberConfirmed", "TwoFactorEnabled",
-                    "LockoutEnabled", "AccessFailedCount")
-                SELECT '00000000-0000-7000-8000-000000000001', false, now(),
-                    'before-accounts', 'BEFORE-ACCOUNTS', false, false, false, true, 0
-                WHERE EXISTS (SELECT 1 FROM "Customers");
-
-                UPDATE "Customers" SET "OwnerId" = '00000000-0000-7000-8000-000000000001';
-                UPDATE "Invoices" SET "OwnerId" = '00000000-0000-7000-8000-000000000001';
-                """);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_Customers_AspNetUsers_OwnerId",
+            migrationBuilder.CreateIndex(
+                name: "IX_Customers_OwnerId",
                 table: "Customers",
-                column: "OwnerId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
+                column: "OwnerId");
 
-            migrationBuilder.AddForeignKey(
-                name: "FK_Invoices_AspNetUsers_OwnerId",
+            migrationBuilder.CreateIndex(
+                name: "IX_InvoiceLines_InvoiceId",
+                table: "InvoiceLines",
+                column: "InvoiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Invoices_CustomerId",
                 table: "Invoices",
-                column: "OwnerId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.Cascade);
+                column: "CustomerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Invoices_OwnerId_Number",
+                table: "Invoices",
+                columns: new[] { "OwnerId", "Number" },
+                unique: true);
         }
 
+        /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Customers_AspNetUsers_OwnerId",
-                table: "Customers");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_Invoices_AspNetUsers_OwnerId",
-                table: "Invoices");
-
             migrationBuilder.DropTable(
                 name: "AspNetUserClaims");
 
@@ -204,29 +231,16 @@ namespace InvoiceMaker.Infrastructure.Persistence.Migrations
                 name: "AspNetUserTokens");
 
             migrationBuilder.DropTable(
+                name: "InvoiceLines");
+
+            migrationBuilder.DropTable(
+                name: "Invoices");
+
+            migrationBuilder.DropTable(
+                name: "Customers");
+
+            migrationBuilder.DropTable(
                 name: "AspNetUsers");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Invoices_OwnerId_Number",
-                table: "Invoices");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Customers_OwnerId",
-                table: "Customers");
-
-            migrationBuilder.DropColumn(
-                name: "OwnerId",
-                table: "Invoices");
-
-            migrationBuilder.DropColumn(
-                name: "OwnerId",
-                table: "Customers");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Invoices_Number",
-                table: "Invoices",
-                column: "Number",
-                unique: true);
         }
     }
 }

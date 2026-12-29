@@ -36,6 +36,18 @@ else if (_form is not null)
 
         <div class="row g-3 mb-4">
             <div class="col-md-6">
+                <label class="form-label" for="company-name">Your company name</label>
+                <InputText id="company-name" class="form-control" autocomplete="organization"
+                           @bind-Value="_form.CompanyName" />
+                <ValidationMessage For="() => _form.CompanyName" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="company-address">Your company address (optional)</label>
+                <InputText id="company-address" class="form-control" autocomplete="street-address"
+                           @bind-Value="_form.CompanyAddress" />
+                <ValidationMessage For="() => _form.CompanyAddress" />
+            </div>
+            <div class="col-md-6">
                 <label class="form-label" for="customer">Customer</label>
                 <InputSelect id="customer" class="form-select" @bind-Value="_form.CustomerId">
                     <option value="">Choose a customer</option>
@@ -118,7 +130,7 @@ else if (_form is not null)
         try
         {
             _customers = await Api.GetCustomersAsync();
-            _form = Id is null ? NewForm() : await LoadFormAsync(Id.Value);
+            _form = Id is null ? await CreateFormAsync() : await LoadFormAsync(Id.Value);
         }
         catch (HttpRequestException exception)
         {
@@ -127,11 +139,15 @@ else if (_form is not null)
         }
     }
 
-    private InvoiceForm NewForm()
+    private async Task<InvoiceForm> CreateFormAsync()
     {
+        var latest = (await Api.GetInvoicesAsync()).FirstOrDefault();
+        var previous = latest is null ? null : await Api.GetInvoiceAsync(latest.Id);
         var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
         return new InvoiceForm
         {
+            CompanyName = previous?.CompanyName,
+            CompanyAddress = previous?.CompanyAddress,
             IssueDate = today,
             DueDate = today.AddDays(14),
             Lines = [new InvoiceLineForm()]

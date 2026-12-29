@@ -7,6 +7,13 @@ namespace InvoiceMaker.Models;
 [ValidatableType]
 public sealed class InvoiceForm : IValidatableObject
 {
+    [Required(ErrorMessage = "Enter your company name.")]
+    [MaxLength(200, ErrorMessage = "Use 200 characters or fewer.")]
+    public string? CompanyName { get; set; }
+
+    [MaxLength(500, ErrorMessage = "Use 500 characters or fewer.")]
+    public string? CompanyAddress { get; set; }
+
     [Required(ErrorMessage = "Choose a customer.")]
     public Guid? CustomerId { get; set; }
 
@@ -23,6 +30,8 @@ public sealed class InvoiceForm : IValidatableObject
 
     public static InvoiceForm From(InvoiceDto invoice) => new()
     {
+        CompanyName = invoice.CompanyName,
+        CompanyAddress = invoice.CompanyAddress,
         CustomerId = invoice.CustomerId,
         IssueDate = invoice.IssueDate,
         DueDate = invoice.DueDate,
@@ -39,6 +48,8 @@ public sealed class InvoiceForm : IValidatableObject
     };
 
     public SaveInvoiceRequest ToRequest() => new(
+        CompanyName!,
+        CompanyAddress,
         CustomerId!.Value,
         IssueDate!.Value,
         DueDate,
@@ -52,6 +63,7 @@ public sealed class InvoiceForm : IValidatableObject
     {
         OwnerId = Guid.Empty,
         Number = "",
+        CompanyName = "",
         VatRate = VatPercent / 100,
         Lines =
         [

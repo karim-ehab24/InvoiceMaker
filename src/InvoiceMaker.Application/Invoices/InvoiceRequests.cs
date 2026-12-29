@@ -3,6 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace InvoiceMaker.Application.Invoices;
 
 public sealed record SaveInvoiceRequest(
+    [Required, MaxLength(200)] string CompanyName,
+    [MaxLength(500)] string? CompanyAddress,
     Guid CustomerId,
     DateOnly IssueDate,
     DateOnly? DueDate,

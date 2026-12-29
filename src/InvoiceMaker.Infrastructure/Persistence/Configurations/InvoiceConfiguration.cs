@@ -14,6 +14,8 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.Property(i => i.Number).HasMaxLength(20);
         builder.HasIndex(i => new { i.OwnerId, i.Number }).IsUnique();
 
+        builder.Property(i => i.CompanyName).HasMaxLength(200);
+        builder.Property(i => i.CompanyAddress).HasMaxLength(500);
         builder.Property(i => i.VatRate).HasPrecision(5, 4);
         builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
 

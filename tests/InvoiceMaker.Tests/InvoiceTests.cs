@@ -43,6 +43,7 @@ public sealed class InvoiceTests
     {
         OwnerId = Guid.CreateVersion7(),
         Number = "INV-0001",
+        CompanyName = "Nile Design Studio",
         VatRate = 0.14m,
         Lines =
         [

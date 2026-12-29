@@ -161,7 +161,8 @@ public sealed class AuthApiTests(ApiFactory factory)
     private static string NewEmail() => $"{Guid.NewGuid():N}@example.com";
 
     private static SaveInvoiceRequest InvoiceFor(Guid customerId) =>
-        new(customerId, new DateOnly(2026, 12, 20), null, 0.14m, [new("Logo", 1, 100)]);
+        new("Nile Design Studio", null, customerId, new DateOnly(2026, 12, 20), null, 0.14m,
+            [new("Logo", 1, 100)]);
 
     private static async Task<AuthSession> RegisterAsync(HttpClient client, string email) =>
         await ReadSessionAsync(await client.PostAsJsonAsync(

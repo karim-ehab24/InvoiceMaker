@@ -6,6 +6,9 @@ public sealed class Invoice
     public required Guid OwnerId { get; init; }
     public required string Number { get; set; }
 
+    public required string CompanyName { get; set; }
+    public string? CompanyAddress { get; set; }
+
     public Guid CustomerId { get; set; }
     public Customer? Customer { get; set; }
 
